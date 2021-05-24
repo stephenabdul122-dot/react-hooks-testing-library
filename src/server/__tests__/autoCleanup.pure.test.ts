@@ -1,29 +1,37 @@
 import { useEffect } from 'react'
 
-import { ReactHooksRenderer } from '../../types/react'
+import { ReactHooksServerRenderer } from '../../types/react'
 
 // This verifies that if pure imports are used
 // then we DON'T auto-wire up the afterEach for folks
 describe('skip auto cleanup (pure) tests', () => {
-  let cleanupCalled = false
-  let renderHook: ReactHooksRenderer['renderHook']
+  const cleanups: Record<string, boolean> = {
+    ssr: false,
+    hydrated: false
+  }
+  let renderHook: ReactHooksServerRenderer['renderHook']
 
   beforeAll(() => {
-    renderHook = (require('../pure') as ReactHooksRenderer).renderHook
+    renderHook = (require('../pure') as ReactHooksServerRenderer).renderHook
   })
 
   test('first', () => {
-    const hookWithCleanup = () => {
+    const hookWithCleanup = (name: string) => {
       useEffect(() => {
         return () => {
-          cleanupCalled = true
+          cleanups[name] = true
         }
       })
     }
-    renderHook(() => hookWithCleanup())
+
+    renderHook(() => hookWithCleanup('ssr'))
+
+    const { hydrate } = renderHook(() => hookWithCleanup('hydrated'))
+    hydrate()
   })
 
   test('second', () => {
-    expect(cleanupCalled).toBe(false)
+    expect(cleanups.ssr).toBe(false)
+    expect(cleanups.hydrated).toBe(false)
   })
 })
